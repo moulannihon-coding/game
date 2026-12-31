@@ -1,7 +1,7 @@
 'use client'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
-import type { Group } from 'three'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
+import type { Group, Mesh } from 'three'
 
 type Input = { x: number; z: number; lompat: boolean; aksi: number }
 type Tumpukan = Record<string, number>
@@ -22,8 +22,23 @@ function Blok({ p, s, c }: { p: [number, number, number]; s: [number, number, nu
 }
 
 // tinggi pijakan di bawah titik (x, z)
+const koin = [[0, -6], [0, -10], [0, 8], [0, 14], [-6, 0], [-13, 0], [6, 0], [13, 0], [7, 11], [-12, -12], [12, 12], [0, -18]]
+
+function Koin({ x, z }: { x: number; z: number }) {
+  const ref = useRef<Mesh>(null)
+  useFrame((_, dt) => { if (ref.current) ref.current.rotation.z += dt * 3 })
+  return (
+    <mesh ref={ref} position={[x, 0.8, z]} rotation={[Math.PI / 2, 0, 0]}>
+      <cylinderGeometry args={[0.4, 0.4, 0.12, 16]} />
+      <meshLambertMaterial color="#ffd21f" emissive="#8a6500" />
+    </mesh>
+  )
+}
+
 function lantai(x: number, z: number, blok: Tumpukan) {
   let t = 0
+  for (const [px, pz] of [...pohon, [-3, -3]])
+    if (Math.abs(x - px) < 0.6 && Math.abs(z - pz) < 0.6) t = 9
   for (const [k, n] of Object.entries(blok)) {
     const [bx, bz] = k.split(',').map(Number)
     if (Math.abs(x - bx) < 0.8 && Math.abs(z - bz) < 0.8) t = Math.max(t, n)
@@ -72,10 +87,12 @@ function Latar() {
   )
 }
 
-function Pemain({ input, blok, ubah }: {
+function Pemain({ input, blok, ubah, diambil, ambil }: {
+  diambil: number[]; ambil: (i: number) => void
   input: RefObject<Input>; blok: Tumpukan; ubah: (k: string, n: number) => void
 }) {
   const ref = useRef<Group>(null)
+  const target = useRef<Mesh>(null)
   const vy = useRef(0)
   const anggota = useRef<(Group | null)[]>([])
   const langkah = useRef(0)
@@ -100,18 +117,28 @@ function Pemain({ input, blok, ubah }: {
     if (x || z) langkah.current += dt * 10
     const ayun = x || z ? Math.sin(langkah.current) * 0.7 : 0
     anggota.current.forEach((a, i) => { if (a) a.rotation.x = i === 0 || i === 3 ? ayun : -ayun })
-    const aksi = input.current.aksi
-    if (aksi) {
-      input.current.aksi = 0
-      const cx = Math.round(p.position.x + Math.sin(p.rotation.y) * 1.4)
-      const cz = Math.round(p.position.z + Math.cos(p.rotation.y) * 1.4)
-      const kena = Math.abs(p.position.x - cx) < 0.8 && Math.abs(p.position.z - cz) < 0.8
-      if (!kena) ubah(`${cx},${cz}`, aksi)
-    }
-    camera.position.set(p.position.x, p.position.y + 6, p.position.z + 9)
+    const cx = Math.round(p.position.x + Math.sin(p.rotation.y) * 1.4)
+    const cz = Math.round(p.position.z + Math.cos(p.rotation.y) * 1.4)
+    const k = `${cx},${cz}`
+    const boleh = !(Math.abs(p.position.x - cx) < 0.8 && Math.abs(p.position.z - cz) < 0.8)
+      && lantai(cx, cz, {}) === 0
+    target.current?.position.set(cx, (blok[k] ?? 0) + 0.5, cz)
+    if (target.current) target.current.visible = boleh
+    if (input.current.aksi && boleh) ubah(k, input.current.aksi)
+    input.current.aksi = 0
+    koin.forEach(([kx, kz], i) => {
+      if (!diambil.includes(i) && p.position.y < 1.5 && Math.hypot(p.position.x - kx, p.position.z - kz) < 0.9) ambil(i)
+    })
+    const tegak = window.innerHeight > window.innerWidth
+    camera.position.set(p.position.x, p.position.y + (tegak ? 7 : 5), p.position.z + (tegak ? 10 : 8))
     camera.lookAt(p.position.x, p.position.y + 1, p.position.z)
   })
   return (
+    <>
+    <mesh ref={target}>
+      <boxGeometry args={[1, 1, 1]} />
+      <meshBasicMaterial color="#fff" wireframe />
+    </mesh>
     <group ref={ref}>
       {[[-0.18, 0.6, '#34495e', 0.28], [0.18, 0.6, '#34495e', 0.28], [-0.46, 1.25, '#f1c27d', 0.18], [0.46, 1.25, '#f1c27d', 0.18]].map(([x, y, c, w], i) => (
         <group key={i} ref={el => { anggota.current[i] = el }} position={[Number(x), Number(y), 0]}>
@@ -123,6 +150,7 @@ function Pemain({ input, blok, ubah }: {
       <Blok p={[0, 1.6, 0.26]} s={[0.35, 0.08, 0.02]} c="#222" />
       <Blok p={[0, 1.85, -0.03]} s={[0.56, 0.16, 0.56]} c="#c62828" />
     </group>
+    </>
   )
 }
 
@@ -131,11 +159,35 @@ const bulat: CSSProperties = {
   touchAction: 'none', userSelect: 'none',
 }
 
+const pil: CSSProperties = { background: '#0007', padding: '8px 14px', borderRadius: 20 }
+const tombol: [string, string, number, number, number][] = [
+  ['⬆️', 'Lompat', 20, 36, 86], ['🧱', 'Pasang', 114, 28, 64], ['⛏️', 'Hancur', 34, 134, 64],
+]
+
 export default function Game() {
   const input = useRef<Input>({ x: 0, z: 0, lompat: false, aksi: 0 })
   const [blok, setBlok] = useState<Tumpukan>({})
   const ubah = (k: string, n: number) =>
     setBlok(b => ({ ...b, [k]: Math.max(0, Math.min(5, (b[k] ?? 0) + n)) }))
+  const [diambil, setDiambil] = useState<number[]>([])
+  const [skor, setSkor] = useState(0)
+  const sudah = useRef(new Set<number>())
+  const siap = useRef(false)
+  const ambil = (i: number) => {
+    if (sudah.current.has(i)) return
+    sudah.current.add(i)
+    setSkor(n => n + 1)
+    if (sudah.current.size === koin.length) sudah.current.clear()
+    setDiambil([...sudah.current])
+    navigator.vibrate?.(30)
+  }
+  useEffect(() => {
+    try { setBlok(JSON.parse(localStorage.getItem('blok') ?? '{}')) } catch {}
+  }, [])
+  useEffect(() => {
+    if (!siap.current) { siap.current = true; return }
+    try { localStorage.setItem('blok', JSON.stringify(blok)) } catch {}
+  }, [blok])
   const [knob, setKnob] = useState({ x: 0, y: 0 })
 
   const geser = (e: PointerEvent<HTMLDivElement>) => {
@@ -154,7 +206,7 @@ export default function Game() {
   }
 
   return (
-    <main style={{ height: '100dvh', overflow: 'hidden' }}>
+    <main style={{ position: 'fixed', inset: 0, overflow: 'hidden', touchAction: 'none', userSelect: 'none' }}>
       <Canvas dpr={[1, 1.5]}>
         <Latar />
         <ambientLight intensity={1.5} />
@@ -171,31 +223,43 @@ export default function Game() {
             <Blok key={`${k},${i}`} p={[x, i + 0.5, z]} s={[0.96, 0.96, 0.96]} c={i % 2 ? '#c98b52' : '#a9744f'} />
           ))
         })}
-        <Pemain input={input} blok={blok} ubah={ubah} />
+        {koin.map(([x, z], i) => diambil.includes(i) ? null : <Koin key={i} x={x} z={z} />)}
+        <Pemain input={input} blok={blok} ubah={ubah} diambil={diambil} ambil={ambil} />
       </Canvas>
       <div
         onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); geser(e) }}
         onPointerMove={geser} onPointerUp={lepas} onPointerCancel={lepas}
-        style={{ ...bulat, left: 24, width: 130, height: 130, background: '#fff6' }}
+        style={{ ...bulat, left: 16, width: 130, height: 130, background: '#fff6' }}
       >
         <div style={{
           position: 'absolute', left: 40, top: 40, width: 50, height: 50, borderRadius: '50%',
           background: '#fff', pointerEvents: 'none', transform: `translate(${knob.x}px, ${knob.y}px)`,
         }} />
       </div>
-      <button
-        onPointerDown={() => { input.current.lompat = true }}
-        style={{ ...bulat, right: 24, width: 90, height: 90, background: '#fff', fontSize: 16 }}
-      >
-        Lompat
-      </button>
-      {[['Pasang', 1, 136], ['Hancur', -1, 212]].map(([nama, n, bawah]) => (
+      <style>{`button:active { transform: scale(.9); filter: brightness(.85) }`}</style>
+      <div style={{
+        position: 'fixed', top: 'calc(12px + env(safe-area-inset-top))', left: 12, right: 12, display: 'flex', justifyContent: 'space-between',
+        fontFamily: 'sans-serif', fontWeight: 700, color: '#fff', pointerEvents: 'none',
+      }}>
+        <span style={pil}>Kotak Kota</span>
+        <span style={pil}>🪙 {skor}</span>
+      </div>
+      {tombol.map(([ikon, label, kanan, bawah, ukuran]) => (
         <button
-          key={nama}
-          onPointerDown={() => { input.current.aksi = Number(n) }}
-          style={{ ...bulat, right: 36, bottom: Number(bawah), width: 66, height: 66, background: '#fff' }}
+          key={label}
+          aria-label={label}
+          onPointerDown={() => {
+            if (label === 'Lompat') input.current.lompat = true
+            else input.current.aksi = label === 'Pasang' ? 1 : -1
+          }}
+          style={{
+            ...bulat, right: kanan, bottom: `calc(${bawah}px + env(safe-area-inset-bottom))`,
+            width: ukuran, height: ukuran, background: '#fffd', color: '#222', fontSize: ukuran / 3,
+            boxShadow: '0 4px 10px #0004', WebkitTapHighlightColor: 'transparent',
+          }}
         >
-          {nama}
+          {ikon}
+          <div style={{ fontSize: 11 }}>{label}</div>
         </button>
       ))}
     </main>
