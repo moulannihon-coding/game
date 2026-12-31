@@ -71,11 +71,27 @@ function Latar() {
       ))}
       {gedung.filter(g => g[2] > 1).map(([x, z, w, h, d]) => (
         <group key={`${x},${z}`} position={[x, 0, z]}>
-          <Blok p={[0, h + 0.03, 0]} s={[w + 0.3, 0.06, d + 0.3]} c="#6d4c41" />
-          <Blok p={[0, 0.6, d / 2 + 0.02]} s={[0.8, 1.2, 0.04]} c="#5d4037" />
-          {[-1, 1].map(i => (
-            <Blok key={i} p={[i * w / 3.5, h * 0.65, d / 2 + 0.02]} s={[0.6, 0.6, 0.04]} c="#d6f1ff" />
-          ))}
+          <Blok p={[0, 0.15, 0]} s={[w + 0.2, 0.3, d + 0.2]} c="#77706b" />
+          <Blok p={[0, h + 0.05, 0]} s={[w + 0.4, 0.1, d + 0.4]} c="#6d4c41" />
+          {[0, 1, 2, 3].map(sisi => {
+            const lebar = sisi % 2 ? d : w
+            const dalam = (sisi % 2 ? w : d) / 2
+            return (
+              <group key={sisi} rotation={[0, sisi * Math.PI / 2, 0]}>
+                {Array.from({ length: Math.floor(h / 1.6) || 1 }, (_, l) => [-1, 1].map(i => (
+                  <group key={`${l},${i}`} position={[i * lebar / 3.4, h - 0.8 - l * 1.5, dalam]}>
+                    <Blok p={[0, 0, 0.02]} s={[0.75, 0.75, 0.04]} c="#fff" />
+                    <Blok p={[0, 0, 0.05]} s={[0.6, 0.6, 0.04]} c="#4fa8d8" />
+                    <Blok p={[0, 0, 0.08]} s={[0.06, 0.6, 0.02]} c="#fff" />
+                    <Blok p={[0, -0.42, 0.08]} s={[0.85, 0.1, 0.16]} c="#d7ccc8" />
+                  </group>
+                )))}
+              </group>
+            )
+          })}
+          <Blok p={[0, 0.65, d / 2 + 0.04]} s={[0.9, 1.3, 0.08]} c="#5d4037" />
+          <Blok p={[0.25, 0.65, d / 2 + 0.1]} s={[0.1, 0.1, 0.04]} c="#ffd54f" />
+          <Blok p={[0, 1.45, d / 2 + 0.3]} s={[1.5, 0.12, 0.6]} c="#c62828" />
         </group>
       ))}
       <group position={[-3, 0, -3]}>
@@ -87,7 +103,8 @@ function Latar() {
   )
 }
 
-function Pemain({ input, blok, ubah, diambil, ambil }: {
+function Pemain({ input, sudut, blok, ubah, diambil, ambil }: {
+  sudut: RefObject<number>
   diambil: number[]; ambil: (i: number) => void
   input: RefObject<Input>; blok: Tumpukan; ubah: (k: string, n: number) => void
 }) {
@@ -100,7 +117,10 @@ function Pemain({ input, blok, ubah, diambil, ambil }: {
     const p = ref.current
     if (!p) return
     const dt = Math.min(delta, 0.05)
-    const { x, z, lompat } = input.current
+    const { x: ix, z: iz, lompat } = input.current
+    const a = sudut.current
+    const x = ix * Math.cos(a) + iz * Math.sin(a)
+    const z = iz * Math.cos(a) - ix * Math.sin(a)
     const nx = Math.max(-19, Math.min(19, p.position.x + x * 6 * dt))
     if (lantai(nx, p.position.z, blok) <= p.position.y + 0.1) p.position.x = nx
     const nz = Math.max(-19, Math.min(19, p.position.z + z * 6 * dt))
@@ -130,7 +150,8 @@ function Pemain({ input, blok, ubah, diambil, ambil }: {
       if (!diambil.includes(i) && p.position.y < 1.5 && Math.hypot(p.position.x - kx, p.position.z - kz) < 0.9) ambil(i)
     })
     const tegak = window.innerHeight > window.innerWidth
-    camera.position.set(p.position.x, p.position.y + (tegak ? 7 : 5), p.position.z + (tegak ? 10 : 8))
+    const jarak = tegak ? 10 : 8
+    camera.position.set(p.position.x + Math.sin(a) * jarak, p.position.y + (tegak ? 7 : 5), p.position.z + Math.cos(a) * jarak)
     camera.lookAt(p.position.x, p.position.y + 1, p.position.z)
   })
   return (
@@ -143,11 +164,16 @@ function Pemain({ input, blok, ubah, diambil, ambil }: {
       {[[-0.18, 0.6, '#34495e', 0.28], [0.18, 0.6, '#34495e', 0.28], [-0.46, 1.25, '#f1c27d', 0.18], [0.46, 1.25, '#f1c27d', 0.18]].map(([x, y, c, w], i) => (
         <group key={i} ref={el => { anggota.current[i] = el }} position={[Number(x), Number(y), 0]}>
           <Blok p={[0, -0.3, 0]} s={[Number(w), 0.6, Number(w)]} c={String(c)} />
+          {i < 2 && <Blok p={[0, -0.55, 0.05]} s={[0.3, 0.14, 0.4]} c="#eee" />}
         </group>
       ))}
       <Blok p={[0, 0.95, 0]} s={[0.7, 0.7, 0.4]} c="orange" />
       <Blok p={[0, 1.55, 0]} s={[0.5, 0.5, 0.5]} c="#f1c27d" />
-      <Blok p={[0, 1.6, 0.26]} s={[0.35, 0.08, 0.02]} c="#222" />
+      {[-0.11, 0.11].map(e => <Blok key={e} p={[e, 1.6, 0.26]} s={[0.09, 0.11, 0.02]} c="#222" />)}
+      <Blok p={[0, 1.43, 0.26]} s={[0.2, 0.05, 0.02]} c="#a1493b" />
+      <Blok p={[0, 1.65, -0.26]} s={[0.52, 0.3, 0.04]} c="#3e2723" />
+      <Blok p={[0, 0.95, -0.32]} s={[0.5, 0.55, 0.25]} c="#2e7d32" />
+      <Blok p={[0, 1.8, 0.33]} s={[0.56, 0.06, 0.2]} c="#c62828" />
       <Blok p={[0, 1.85, -0.03]} s={[0.56, 0.16, 0.56]} c="#c62828" />
     </group>
     </>
@@ -188,6 +214,15 @@ export default function Game() {
     if (!siap.current) { siap.current = true; return }
     try { localStorage.setItem('blok', JSON.stringify(blok)) } catch {}
   }, [blok])
+  const sudut = useRef(0)
+  const usap = useRef<{ id: number; x: number } | null>(null)
+  const [ronde, setRonde] = useState(0)
+  const [yakin, setYakin] = useState(false)
+  const ulang = () => {
+    if (!yakin) { setYakin(true); setTimeout(() => setYakin(false), 3000); return }
+    setYakin(false); setBlok({}); setDiambil([]); setSkor(0)
+    sudah.current.clear(); sudut.current = 0; setRonde(n => n + 1)
+  }
   const [knob, setKnob] = useState({ x: 0, y: 0 })
 
   const geser = (e: PointerEvent<HTMLDivElement>) => {
@@ -207,7 +242,18 @@ export default function Game() {
 
   return (
     <main style={{ position: 'fixed', inset: 0, overflow: 'hidden', touchAction: 'none', userSelect: 'none' }}>
-      <Canvas dpr={[1, 1.5]}>
+      <Canvas
+        dpr={[1, 1.5]}
+        onPointerDown={e => { usap.current = { id: e.pointerId, x: e.clientX }; e.currentTarget.setPointerCapture(e.pointerId) }}
+        onPointerMove={e => {
+          const u = usap.current
+          if (!u || u.id !== e.pointerId) return
+          sudut.current -= (e.clientX - u.x) * 0.008
+          u.x = e.clientX
+        }}
+        onPointerUp={() => { usap.current = null }}
+        onPointerCancel={() => { usap.current = null }}
+      >
         <Latar />
         <ambientLight intensity={1.5} />
         <directionalLight position={[5, 10, 4]} intensity={1.5} />
@@ -224,7 +270,7 @@ export default function Game() {
           ))
         })}
         {koin.map(([x, z], i) => diambil.includes(i) ? null : <Koin key={i} x={x} z={z} />)}
-        <Pemain input={input} blok={blok} ubah={ubah} diambil={diambil} ambil={ambil} />
+        <Pemain key={ronde} input={input} sudut={sudut} blok={blok} ubah={ubah} diambil={diambil} ambil={ambil} />
       </Canvas>
       <div
         onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); geser(e) }}
@@ -242,8 +288,11 @@ export default function Game() {
         fontFamily: 'sans-serif', fontWeight: 700, color: '#fff', pointerEvents: 'none',
       }}>
         <span style={pil}>Kotak Kota</span>
-        <span style={pil}>🪙 {skor}</span>
+        <span style={pil}>🪙 {skor} · sisa {koin.length - diambil.length}</span>
       </div>
+      <button onClick={ulang} style={{ ...pil, position: 'fixed', right: 12, top: 'calc(64px + env(safe-area-inset-top))', border: 0, color: '#fff', fontWeight: 700 }}>
+        {yakin ? 'Tap lagi untuk hapus semua' : '↺ Ulang'}
+      </button>
       {tombol.map(([ikon, label, kanan, bawah, ukuran]) => (
         <button
           key={label}
