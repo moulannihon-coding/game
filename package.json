@@ -1,5 +1,5 @@
 {
-  "name": "game",
+  "name": "kotak-kota",
   "private": true,
   "scripts": { "dev": "next dev --webpack", "build": "next build", "start": "next start" },
   "dependencies": {

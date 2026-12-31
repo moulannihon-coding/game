@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-export const metadata = { title: 'Game Pertamaku' }
+export const metadata = { title: 'Kotak Kota' }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
