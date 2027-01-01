@@ -2,16 +2,15 @@
 import Hud from './hud'
 import Ramai from './ramai'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
+import { useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
 import type { Group, Mesh } from 'three'
 
-type Input = { px?: number; pz?: number; k?: number; x: number; z: number; lompat: boolean; aksi: number }
-type Tumpukan = Record<string, number>
+type Input = { px?: number; pz?: number; k?: number; x: number; z: number; lompat: boolean; naik?: boolean; dekatMobil?: boolean }
 type Gedung = [x: number, z: number, w: number, h: number, d: number, warna: string]
 
 const gedung: Gedung[] = [
   [-8, -8, 4, 3, 4, '#d96c4f'], [8, -8, 5, 5, 3, '#e8c468'], [-9, 5, 3, 2, 5, '#7b8fd4'],
-  [9, 7, 4, 4, 4, '#b77fc4'], [0, -15, 8, 3, 3, '#e58f8f'], [3, 4, 1, 1, 1, '#a9744f'],
+  [9, 7, 4, 4, 4, '#b77fc4'], [0, -15, 8, 3, 3, '#e58f8f'],
 ]
 
 function Blok({ p, s, c }: { p: [number, number, number]; s: [number, number, number]; c: string }) {
@@ -37,14 +36,10 @@ function Koin({ x, z }: { x: number; z: number }) {
   )
 }
 
-function lantai(x: number, z: number, blok: Tumpukan) {
+function lantai(x: number, z: number) {
   let t = 0
   for (const [px, pz] of [...pohon, [-3, -3]])
     if (Math.abs(x - px) < 0.6 && Math.abs(z - pz) < 0.6) t = 9
-  for (const [k, n] of Object.entries(blok)) {
-    const [bx, bz] = k.split(',').map(Number)
-    if (Math.abs(x - bx) < 0.8 && Math.abs(z - bz) < 0.8) t = Math.max(t, n)
-  }
   for (const [gx, gz, w, h, d] of gedung)
     if (Math.abs(x - gx) < w / 2 + 0.3 && Math.abs(z - gz) < d / 2 + 0.3) t = Math.max(t, h)
   return t
@@ -105,13 +100,14 @@ function Latar() {
   )
 }
 
-function Pemain({ input, sudut, blok, ubah, diambil, ambil }: {
-  sudut: RefObject<number>
+function Pemain({ input, sudut, diambil, ambil }: {
+  input: RefObject<Input>; sudut: RefObject<number>
   diambil: number[]; ambil: (i: number) => void
-  input: RefObject<Input>; blok: Tumpukan; ubah: (k: string, n: number) => void
 }) {
   const ref = useRef<Group>(null)
-  const target = useRef<Mesh>(null)
+  const mobil = useRef<Group>(null)
+  const orang = useRef<Group>(null)
+  const tadi = useRef(false)
   const vy = useRef(0)
   const anggota = useRef<(Group | null)[]>([])
   const langkah = useRef(0)
@@ -121,18 +117,31 @@ function Pemain({ input, sudut, blok, ubah, diambil, ambil }: {
     const dt = Math.min(delta, 0.05)
     const { x: ix, z: iz, lompat } = input.current
     const a = sudut.current
-    const cepat = input.current.k ?? 1
+    const m = mobil.current
+    if (!m) return
+    const naik = Boolean(input.current.naik)
+    if (naik !== tadi.current) {
+      tadi.current = naik
+      if (naik) { p.position.copy(m.position); p.rotation.y = m.rotation.y }
+      else {
+        const sx = p.position.x + Math.cos(p.rotation.y) * 1.5
+        const sz = p.position.z - Math.sin(p.rotation.y) * 1.5
+        if (lantai(sx, sz) === 0) { p.position.x = sx; p.position.z = sz }
+      }
+    }
+    if (orang.current) orang.current.visible = !naik
+    const cepat = naik ? 2.3 : input.current.k ?? 1
     const x = (ix * Math.cos(a) + iz * Math.sin(a)) * cepat
     const z = (iz * Math.cos(a) - ix * Math.sin(a)) * cepat
     input.current.px = p.position.x
     input.current.pz = p.position.z
     const nx = Math.max(-19, Math.min(19, p.position.x + x * 6 * dt))
-    if (lantai(nx, p.position.z, blok) <= p.position.y + 0.1) p.position.x = nx
+    if (lantai(nx, p.position.z) <= p.position.y + 0.1) p.position.x = nx
     const nz = Math.max(-19, Math.min(19, p.position.z + z * 6 * dt))
-    if (lantai(p.position.x, nz, blok) <= p.position.y + 0.1) p.position.z = nz
+    if (lantai(p.position.x, nz) <= p.position.y + 0.1) p.position.z = nz
 
-    const dasar = lantai(p.position.x, p.position.z, blok)
-    if (lompat && p.position.y <= dasar + 0.01) vy.current = 8
+    const dasar = lantai(p.position.x, p.position.z)
+    if (!naik && lompat && p.position.y <= dasar + 0.01) vy.current = 8
     input.current.lompat = false
     vy.current -= 20 * dt
     p.position.y += vy.current * dt
@@ -142,15 +151,8 @@ function Pemain({ input, sudut, blok, ubah, diambil, ambil }: {
     if (x || z) langkah.current += dt * 10
     const ayun = x || z ? Math.sin(langkah.current) * 0.7 : 0
     anggota.current.forEach((a, i) => { if (a) a.rotation.x = i === 0 || i === 3 ? ayun : -ayun })
-    const cx = Math.round(p.position.x + Math.sin(p.rotation.y) * 1.4)
-    const cz = Math.round(p.position.z + Math.cos(p.rotation.y) * 1.4)
-    const k = `${cx},${cz}`
-    const boleh = !(Math.abs(p.position.x - cx) < 0.8 && Math.abs(p.position.z - cz) < 0.8)
-      && lantai(cx, cz, {}) === 0
-    target.current?.position.set(cx, (blok[k] ?? 0) + 0.5, cz)
-    if (target.current) target.current.visible = boleh
-    if (input.current.aksi && boleh) ubah(k, input.current.aksi)
-    input.current.aksi = 0
+    if (naik) { m.position.copy(p.position); m.rotation.y = p.rotation.y }
+    input.current.dekatMobil = Math.hypot(p.position.x - m.position.x, p.position.z - m.position.z) < 2.5
     koin.forEach(([kx, kz], i) => {
       if (!diambil.includes(i) && p.position.y < 1.5 && Math.hypot(p.position.x - kx, p.position.z - kz) < 0.9) ambil(i)
     })
@@ -161,11 +163,15 @@ function Pemain({ input, sudut, blok, ubah, diambil, ambil }: {
   })
   return (
     <>
-    <mesh ref={target}>
-      <boxGeometry args={[1, 1, 1]} />
-      <meshBasicMaterial color="#fff" wireframe />
-    </mesh>
+    <group ref={mobil} position={[1, 0, 3]} rotation={[0, Math.PI, 0]}>
+      <Blok p={[0, 0.5, 0]} s={[1.3, 0.5, 2.4]} c="#fbc02d" />
+      <Blok p={[0, 0.98, -0.2]} s={[1.15, 0.5, 1.3]} c="#263238" />
+      <Blok p={[0, 1.28, -0.2]} s={[1.2, 0.1, 1.35]} c="#fbc02d" />
+      {[-0.65, 0.65].map(x => [-0.75, 0.75].map(z => <Blok key={`${x}${z}`} p={[x, 0.28, z]} s={[0.2, 0.55, 0.55]} c="#111" />))}
+      {[-0.4, 0.4].map(x => <Blok key={x} p={[x, 0.55, 1.21]} s={[0.25, 0.16, 0.04]} c="#fff59d" />)}
+    </group>
     <group ref={ref}>
+      <group ref={orang}>
       {[[-0.18, 0.6, '#34495e', 0.28], [0.18, 0.6, '#34495e', 0.28], [-0.46, 1.25, '#f1c27d', 0.18], [0.46, 1.25, '#f1c27d', 0.18]].map(([x, y, c, w], i) => (
         <group key={i} ref={el => { anggota.current[i] = el }} position={[Number(x), Number(y), 0]}>
           <Blok p={[0, -0.3, 0]} s={[Number(w), 0.6, Number(w)]} c={String(c)} />
@@ -180,6 +186,7 @@ function Pemain({ input, sudut, blok, ubah, diambil, ambil }: {
       <Blok p={[0, 0.95, -0.32]} s={[0.5, 0.55, 0.25]} c="#2e7d32" />
       <Blok p={[0, 1.8, 0.33]} s={[0.56, 0.06, 0.2]} c="#c62828" />
       <Blok p={[0, 1.85, -0.03]} s={[0.56, 0.16, 0.56]} c="#c62828" />
+      </group>
     </group>
     </>
   )
@@ -191,15 +198,10 @@ const bulat: CSSProperties = {
 }
 
 const pil: CSSProperties = { background: '#0007', padding: '8px 14px', borderRadius: 20 }
-const tombol: [string, string, number, number, number][] = [
-  ['⬆️', 'Lompat', 20, 36, 86], ['🧱', 'Pasang', 114, 28, 64], ['⛏️', 'Hancur', 34, 134, 64],
-]
+const tombol: [string, string, number, number, number][] = [['⬆️', 'Lompat', 20, 36, 86]]
 
 export default function Game() {
-  const input = useRef<Input>({ x: 0, z: 0, lompat: false, aksi: 0 })
-  const [blok, setBlok] = useState<Tumpukan>({})
-  const ubah = (k: string, n: number) =>
-    setBlok(b => ({ ...b, [k]: Math.max(0, Math.min(5, (b[k] ?? 0) + n)) }))
+  const input = useRef<Input>({ x: 0, z: 0, lompat: false })
   const [diambil, setDiambil] = useState<number[]>([])
   const [skor, setSkor] = useState(0)
   const sudah = useRef(new Set<number>())
@@ -212,20 +214,13 @@ export default function Game() {
     setDiambil([...sudah.current])
     navigator.vibrate?.(30)
   }
-  useEffect(() => {
-    try { setBlok(JSON.parse(localStorage.getItem('blok') ?? '{}')) } catch {}
-  }, [])
-  useEffect(() => {
-    if (!siap.current) { siap.current = true; return }
-    try { localStorage.setItem('blok', JSON.stringify(blok)) } catch {}
-  }, [blok])
   const sudut = useRef(0)
   const usap = useRef<{ id: number; x: number } | null>(null)
   const [ronde, setRonde] = useState(0)
   const [yakin, setYakin] = useState(false)
   const ulang = () => {
     if (!yakin) { setYakin(true); setTimeout(() => setYakin(false), 3000); return }
-    setYakin(false); setBlok({}); setDiambil([]); setSkor(0)
+    setYakin(false); input.current.naik = false; setDiambil([]); setSkor(0)
     sudah.current.clear(); sudut.current = 0; setRonde(n => n + 1)
   }
   const [knob, setKnob] = useState({ x: 0, y: 0 })
@@ -269,14 +264,8 @@ export default function Game() {
         {gedung.map(([x, z, w, h, d, c]) => (
           <Blok key={`${x},${z}`} p={[x, h / 2, z]} s={[w, h, d]} c={c} />
         ))}
-        {Object.entries(blok).flatMap(([k, n]) => {
-          const [x, z] = k.split(',').map(Number)
-          return Array.from({ length: n }, (_, i) => (
-            <Blok key={`${k},${i}`} p={[x, i + 0.5, z]} s={[0.96, 0.96, 0.96]} c={i % 2 ? '#c98b52' : '#a9744f'} />
-          ))
-        })}
         {koin.map(([x, z], i) => diambil.includes(i) ? null : <Koin key={i} x={x} z={z} />)}
-        <Pemain key={ronde} input={input} sudut={sudut} blok={blok} ubah={ubah} diambil={diambil} ambil={ambil} />
+        <Pemain key={ronde} input={input} sudut={sudut} diambil={diambil} ambil={ambil} />
       </Canvas>
       <div
         onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); geser(e) }}
@@ -304,10 +293,7 @@ export default function Game() {
         <button
           key={label}
           aria-label={label}
-          onPointerDown={() => {
-            if (label === 'Lompat') input.current.lompat = true
-            else input.current.aksi = label === 'Pasang' ? 1 : -1
-          }}
+          onPointerDown={() => { input.current.lompat = true }}
           style={{
             ...bulat, right: kanan, bottom: `calc(${bawah}px + env(safe-area-inset-bottom))`,
             width: ukuran, height: ukuran, background: '#fffd', color: '#222', fontSize: ukuran / 3,

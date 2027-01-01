@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState, type CSSProperties, type RefObject } from 'react'
 
-type Posisi = { x: number; z: number; px?: number; pz?: number; k?: number }
+type Posisi = { x: number; z: number; px?: number; pz?: number; k?: number; naik?: boolean; dekatMobil?: boolean }
 
 const panel: CSSProperties = {
   position: 'fixed', left: 12, background: '#1f1a3acc', color: '#fff', borderRadius: 14,
@@ -14,7 +14,7 @@ const tombol: CSSProperties = {
 
 export default function Hud({ input, koin }: { input: RefObject<Posisi>; koin: number }) {
   const [lari, setLari] = useState(false)
-  const [d, setD] = useState({ x: 0, z: 0, stamina: 100, menit: 540 })
+  const [d, setD] = useState({ x: 0, z: 0, stamina: 100, menit: 540, naik: false, dekat: false })
   const [belanja, setBelanja] = useState(0)
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export default function Hud({ input, koin }: { input: RefObject<Posisi>; koin: n
       setD(l => {
         const stamina = Math.max(0, Math.min(100, l.stamina + (lari && gerak ? -3 : 2)))
         i.k = lari && stamina > 0 ? 1.7 : 1
-        return { x: i.px ?? 0, z: i.pz ?? 0, stamina, menit: l.menit + (n % 5 ? 0 : 1) }
+        return { naik: Boolean(i.naik), dekat: Boolean(i.dekatMobil), x: i.px ?? 0, z: i.pz ?? 0, stamina, menit: l.menit + (n % 5 ? 0 : 1) }
       })
     }, 200)
     return () => clearInterval(id)
@@ -55,9 +55,14 @@ export default function Hud({ input, koin }: { input: RefObject<Posisi>; koin: n
           <div style={{ width: `${d.stamina}%`, height: 8, borderRadius: 4, background: '#5fd38d' }} />
         </div>
       </div>
-      <button onClick={() => setLari(v => !v)} style={{ ...tombol, bottom: 'calc(240px + env(safe-area-inset-bottom))', background: lari ? '#f9a825' : '#0006' }}>Lari</button>
-      {dekat && (
-        <button onClick={jajan} style={{ ...tombol, bottom: 'calc(312px + env(safe-area-inset-bottom))', background: '#ef6c00' }}>Jajan<br />5rb</button>
+      <button onClick={() => setLari(v => !v)} style={{ ...tombol, bottom: 'calc(136px + env(safe-area-inset-bottom))', background: lari ? '#f9a825' : '#0006' }}>Lari</button>
+      {(d.naik || d.dekat) && (
+        <button onClick={() => { input.current.naik = !input.current.naik }} style={{ ...tombol, bottom: 'calc(208px + env(safe-area-inset-bottom))', background: '#1565c0' }}>
+          {d.naik ? 'Turun' : 'Naik'}
+        </button>
+      )}
+      {dekat && !d.naik && (
+        <button onClick={jajan} style={{ ...tombol, bottom: 'calc(280px + env(safe-area-inset-bottom))', background: '#ef6c00' }}>Jajan<br />5rb</button>
       )}
     </>
   )
