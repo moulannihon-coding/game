@@ -1,6 +1,7 @@
 'use client'
 import Alam from './alam'
 import Hud from './hud'
+import { Permukaan } from './tekstur'
 import Ramai, { benda, pemain } from './ramai'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
@@ -280,11 +281,11 @@ export default function Game() {
         <Alam />
         <ambientLight intensity={1.5} />
         <directionalLight position={[5, 10, 4]} intensity={1.5} />
-        <Blok p={[0, -0.5, 0]} s={[40, 1, 40]} c="#5cb85c" />
-        <Blok p={[0, 0.01, 0]} s={[4, 0.02, 40]} c="#555" />
-        <Blok p={[0, 0.02, 0]} s={[40, 0.02, 4]} c="#555" />
+        <Permukaan jenis="rumput" p={[0, -0.5, 0]} s={[40, 1, 40]} c="#7ad66f" />
+        <Permukaan jenis="aspal" p={[0, 0.01, 0]} s={[4, 0.02, 40]} c="#666" />
+        <Permukaan jenis="aspal" p={[0, 0.02, 0]} s={[40, 0.02, 4]} c="#666" />
         {gedung.map(([x, z, w, h, d, c]) => (
-          <Blok key={`${x},${z}`} p={[x, h / 2, z]} s={[w, h, d]} c={c} />
+          <Permukaan jenis="bata" key={`${x},${z}`} p={[x, h / 2, z]} s={[w, h, d]} c={c} />
         ))}
         {koin.map(([x, z], i) => diambil.includes(i) ? null : <Koin key={i} x={x} z={z} />)}
         <Pemain key={ronde} input={input} sudut={sudut} diambil={diambil} ambil={ambil} />
