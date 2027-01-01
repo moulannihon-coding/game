@@ -1,9 +1,11 @@
 'use client'
+import Hud from './hud'
+import Ramai from './ramai'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
 import type { Group, Mesh } from 'three'
 
-type Input = { x: number; z: number; lompat: boolean; aksi: number }
+type Input = { px?: number; pz?: number; k?: number; x: number; z: number; lompat: boolean; aksi: number }
 type Tumpukan = Record<string, number>
 type Gedung = [x: number, z: number, w: number, h: number, d: number, warna: string]
 
@@ -119,8 +121,11 @@ function Pemain({ input, sudut, blok, ubah, diambil, ambil }: {
     const dt = Math.min(delta, 0.05)
     const { x: ix, z: iz, lompat } = input.current
     const a = sudut.current
-    const x = ix * Math.cos(a) + iz * Math.sin(a)
-    const z = iz * Math.cos(a) - ix * Math.sin(a)
+    const cepat = input.current.k ?? 1
+    const x = (ix * Math.cos(a) + iz * Math.sin(a)) * cepat
+    const z = (iz * Math.cos(a) - ix * Math.sin(a)) * cepat
+    input.current.px = p.position.x
+    input.current.pz = p.position.z
     const nx = Math.max(-19, Math.min(19, p.position.x + x * 6 * dt))
     if (lantai(nx, p.position.z, blok) <= p.position.y + 0.1) p.position.x = nx
     const nz = Math.max(-19, Math.min(19, p.position.z + z * 6 * dt))
@@ -255,6 +260,7 @@ export default function Game() {
         onPointerCancel={() => { usap.current = null }}
       >
         <Latar />
+        <Ramai />
         <ambientLight intensity={1.5} />
         <directionalLight position={[5, 10, 4]} intensity={1.5} />
         <Blok p={[0, -0.5, 0]} s={[40, 1, 40]} c="#5cb85c" />
@@ -293,6 +299,7 @@ export default function Game() {
       <button onClick={ulang} style={{ ...pil, position: 'fixed', right: 12, top: 'calc(64px + env(safe-area-inset-top))', border: 0, color: '#fff', fontWeight: 700 }}>
         {yakin ? 'Tap lagi untuk hapus semua' : '↺ Ulang'}
       </button>
+      <Hud key={ronde} input={input} koin={skor} />
       {tombol.map(([ikon, label, kanan, bawah, ukuran]) => (
         <button
           key={label}
