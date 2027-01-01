@@ -44,7 +44,7 @@ export default function Alam() {
     const rumput: Benda[] = []
     while (rumput.length < 500) {
       const x = r() * 38 - 19, z = r() * 38 - 19
-      if (Math.abs(x) < 2.3 || Math.abs(z) < 2.3 || (Math.abs(x - 9) < 3.4 && Math.abs(z + 4) < 2.4)) continue
+      if (Math.abs(x) < 2.3 || Math.abs(z) < 2.3) continue
       const bunga = r() < 0.08
       rumput.push({ p: [x, 0.08, z], s: [0.1, 0.1 + r() * 0.15, 0.1], c: bunga ? (r() < 0.5 ? '#fff176' : '#ff8a80') : '#3f9142' })
     }

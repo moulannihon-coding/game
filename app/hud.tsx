@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState, type CSSProperties, type RefObject } from 'react'
 
-type Posisi = { x: number; z: number; px?: number; pz?: number; k?: number; naik?: boolean; dekatMobil?: boolean }
+type Posisi = { x: number; z: number; px?: number; pz?: number; k?: number; naik?: boolean; dekatMobil?: boolean; laju?: number; luka?: number; pulang?: boolean }
 
 const panel: CSSProperties = {
   position: 'fixed', left: 12, background: '#1f1a3acc', color: '#fff', borderRadius: 14,
@@ -14,7 +14,7 @@ const tombol: CSSProperties = {
 
 export default function Hud({ input, koin }: { input: RefObject<Posisi>; koin: number }) {
   const [lari, setLari] = useState(false)
-  const [d, setD] = useState({ x: 0, z: 0, stamina: 100, menit: 540, naik: false, dekat: false })
+  const [d, setD] = useState({ x: 0, z: 0, stamina: 100, menit: 540, naik: false, dekat: false, laju: 0, hp: 100 })
   const [belanja, setBelanja] = useState(0)
   const [menu, setMenu] = useState(false)
 
@@ -27,7 +27,11 @@ export default function Hud({ input, koin }: { input: RefObject<Posisi>; koin: n
       setD(l => {
         const stamina = Math.max(0, Math.min(100, l.stamina + (lari && gerak ? -3 : 0.5)))
         i.k = lari && stamina > 0 ? 1.7 : 1
-        return { naik: Boolean(i.naik), dekat: Boolean(i.dekatMobil), x: i.px ?? 0, z: i.pz ?? 0, stamina, menit: l.menit + (n % 5 ? 0 : 1) }
+        const luka = i.luka ?? 0
+        i.luka = 0
+        let hp = Math.min(100, l.hp - luka + 0.2)
+        if (hp <= 0) { hp = 100; i.pulang = true }
+        return { hp, laju: Math.round(i.laju ?? 0), naik: Boolean(i.naik), dekat: Boolean(i.dekatMobil), x: i.px ?? 0, z: i.pz ?? 0, stamina, menit: l.menit + (n % 5 ? 0 : 1) }
       })
     }, 200)
     return () => clearInterval(id)
@@ -52,7 +56,10 @@ export default function Hud({ input, koin }: { input: RefObject<Posisi>; koin: n
       </svg>
       <div style={{ ...panel, top: 'calc(168px + env(safe-area-inset-top))', padding: 10, width: 120 }}>
         <div style={{ fontSize: 16 }}>Rp{uang.toLocaleString('id-ID')}</div>
-        <div>{jam}</div>
+        <div>{jam} · {d.laju} km/j</div>
+        <div style={{ height: 8, marginTop: 6, borderRadius: 4, background: '#fff3' }}>
+          <div style={{ width: `${d.hp}%`, height: 8, borderRadius: 4, background: '#ff6b6b' }} />
+        </div>
         <div style={{ height: 8, marginTop: 6, borderRadius: 4, background: '#fff3' }}>
           <div style={{ width: `${d.stamina}%`, height: 8, borderRadius: 4, background: '#5fd38d' }} />
         </div>

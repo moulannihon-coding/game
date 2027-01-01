@@ -1,14 +1,14 @@
 'use client'
 import Alam from './alam'
 import Hud from './hud'
-import Kolam from './kolam'
+import Fisika from './fisika'
 import { Permukaan } from './tekstur'
 import Ramai, { benda, pemain } from './ramai'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
 import type { Group, Mesh } from 'three'
 
-type Input = { px?: number; pz?: number; k?: number; x: number; z: number; lompat: boolean; naik?: boolean; dongak?: number; zoom?: number; dekatMobil?: boolean }
+type Input = { px?: number; pz?: number; k?: number; x: number; z: number; lompat: boolean; naik?: boolean; dongak?: number; zoom?: number; laju?: number; luka?: number; pulang?: boolean; usap?: boolean; pov?: number; dekatMobil?: boolean }
 type Gedung = [x: number, z: number, w: number, h: number, d: number, warna: string]
 
 const gedung: Gedung[] = [
@@ -107,6 +107,8 @@ function Pemain({ input, sudut, diambil, ambil }: {
   const tadi = useRef(false)
   const vy = useRef(0)
   const v = useRef({ x: 0, z: 0 })
+  const acuan = useRef<number | null>(null) // arah joystick dikunci selama ditahan
+  const gigi = useRef(0) // kecepatan mobil, m/s
   const anggota = useRef<(Group | null)[]>([])
   const langkah = useRef(0)
   useFrame(({ camera }, delta) => {
@@ -116,6 +118,12 @@ function Pemain({ input, sudut, diambil, ambil }: {
     const { x: ix, z: iz, lompat } = input.current
     const a = sudut.current
     const m = mobil.current
+    if (pemain.terima) {
+      pemain.terima = false
+      v.current.x = pemain.vx; v.current.z = pemain.vz
+      if (naik) gigi.current = v.current.x * Math.sin(p.rotation.y) + v.current.z * Math.cos(p.rotation.y)
+      if (lantai(pemain.x, pemain.z) <= p.position.y + 0.1) { p.position.x = pemain.x; p.position.z = pemain.z }
+    }
     if (!m) return
     const naik = Boolean(input.current.naik)
     if (naik !== tadi.current) {
@@ -128,21 +136,73 @@ function Pemain({ input, sudut, diambil, ambil }: {
       }
     }
     if (orang.current) orang.current.visible = !naik
-    const cepat = naik ? 2.3 : input.current.k ?? 1
-    const x = (ix * Math.cos(a) + iz * Math.sin(a)) * cepat
-    const z = (iz * Math.cos(a) - ix * Math.sin(a)) * cepat
+    if (input.current.pulang) {
+      input.current.pulang = false; input.current.naik = false
+      p.position.set(0, 0, 0); v.current.x = v.current.z = vy.current = gigi.current = 0
+    }
+    let x = 0, z = 0
+    if (naik) {
+      // joystick: atas/bawah = gas dan rem, kiri/kanan = setir
+      const gas = -iz, setir = ix
+      gigi.current += gas * (gas * gigi.current >= 0 ? 7 : 14) * dt
+      gigi.current -= gigi.current * 0.35 * dt + Math.sign(gigi.current) * Math.min(Math.abs(gigi.current), 1.2 * dt)
+      gigi.current = Math.max(-5, Math.min(16, gigi.current))
+      p.rotation.y -= setir * 2.2 * dt * Math.max(-1, Math.min(1, gigi.current / 6))
+      const cengkeram = 1 - Math.exp(-5 * dt)
+      v.current.x += (Math.sin(p.rotation.y) * gigi.current - v.current.x) * cengkeram
+      v.current.z += (Math.cos(p.rotation.y) * gigi.current - v.current.z) * cengkeram
+      if (!input.current.usap && (input.current.pov ?? 0) !== 1) {
+        const beda = p.rotation.y + Math.PI - sudut.current
+        sudut.current += Math.atan2(Math.sin(beda), Math.cos(beda)) * (1 - Math.exp(-2.5 * dt))
+      }
+    } else {
+      gigi.current = 0
+      const cepat = 4.5 * (input.current.k ?? 1)
+      const pov = input.current.pov ?? 0
+      if (!(ix || iz) || pov !== 0 || input.current.usap) acuan.current = null
+      if ((ix || iz) && pov === 0) acuan.current ??= a
+      const arah = acuan.current ?? a
+      x = (ix * Math.cos(arah) + iz * Math.sin(arah)) * cepat
+      z = (iz * Math.cos(arah) - ix * Math.sin(arah)) * cepat
+      if ((x || z) && pov === 0 && !input.current.usap) {
+        const beda = p.rotation.y + Math.PI - sudut.current
+        sudut.current += Math.atan2(Math.sin(beda), Math.cos(beda)) * (1 - Math.exp(-3 * dt))
+      }
+      const halus = 1 - Math.exp(-dt * (p.position.y > lantai(p.position.x, p.position.z) + 0.05 ? 1.5 : 12))
+      v.current.x += (x - v.current.x) * halus
+      v.current.z += (z - v.current.z) * halus
+      if (x || z) {
+        const beda = Math.atan2(x, z) - p.rotation.y
+        p.rotation.y += Math.atan2(Math.sin(beda), Math.cos(beda)) * (1 - Math.exp(-14 * dt))
+      }
+    }
     input.current.px = p.position.x
     input.current.pz = p.position.z
-    // percepatan dan rem: mobil lebih licin daripada jalan kaki
-    const halus = 1 - Math.exp(-dt * (naik ? 1.8 : 12))
-    v.current.x += (x - v.current.x) * halus
-    v.current.z += (z - v.current.z) * halus
-    const nx = Math.max(-19, Math.min(19, p.position.x + v.current.x * 6 * dt))
+
+    const benturan = (kecepatan: number) => {
+      if (naik && Math.abs(kecepatan) > 7) {
+        input.current.luka = (input.current.luka ?? 0) + (Math.abs(kecepatan) - 7) * 4
+        navigator.vibrate?.(80)
+      }
+      gigi.current *= 0.3
+    }
+    const nx = Math.max(-19, Math.min(19, p.position.x + v.current.x * dt))
     if (lantai(nx, p.position.z) <= p.position.y + 0.1) p.position.x = nx
-    else v.current.x = 0
-    const nz = Math.max(-19, Math.min(19, p.position.z + v.current.z * 6 * dt))
+    else { benturan(v.current.x); v.current.x *= -0.25 }
+    const nz = Math.max(-19, Math.min(19, p.position.z + v.current.z * dt))
     if (lantai(p.position.x, nz) <= p.position.y + 0.1) p.position.z = nz
-    else v.current.z = 0
+    else { benturan(v.current.z); v.current.z *= -0.25 }
+
+    const dasar = lantai(p.position.x, p.position.z)
+    if (!naik && lompat && p.position.y <= dasar + 0.01) vy.current = 4.8
+    input.current.lompat = false
+    vy.current -= 9.8 * dt
+    p.position.y += vy.current * dt
+    if (p.position.y < dasar) {
+      if (vy.current < -7) input.current.luka = (input.current.luka ?? 0) + (-vy.current - 7) * 8
+      p.position.y = dasar; vy.current = 0
+    }
+    input.current.laju = Math.hypot(v.current.x, v.current.z) * 3.6
 
     const badan = naik ? 1.1 : 0.35
     const halangan = naik ? benda : [...benda, { x: m.position.x, z: m.position.z, r: 1.1 }]
@@ -154,19 +214,9 @@ function Pemain({ input, sudut, diambil, ambil }: {
       if (lantai(bx, bz) <= p.position.y + 0.1) { p.position.x = bx; p.position.z = bz }
       v.current.x *= 0.5; v.current.z *= 0.5
     }
-    pemain.x = p.position.x; pemain.z = p.position.z
-
-    const dasar = lantai(p.position.x, p.position.z)
-    if (!naik && lompat && p.position.y <= dasar + 0.01) vy.current = 8
-    input.current.lompat = false
-    vy.current -= 20 * dt
-    p.position.y += vy.current * dt
-    if (p.position.y < dasar) { p.position.y = dasar; vy.current = 0 }
-
-    if (Math.hypot(v.current.x, v.current.z) > 0.1 && (x || z)) {
-      const beda = Math.atan2(x, z) - p.rotation.y
-      p.rotation.y += Math.atan2(Math.sin(beda), Math.cos(beda)) * (1 - Math.exp(-dt * (naik ? 3 : 14)))
-    }
+    pemain.x = p.position.x; pemain.z = p.position.z; pemain.y = p.position.y
+    pemain.vx = v.current.x; pemain.vz = v.current.z
+    pemain.massa = naik ? 1200 : 70; pemain.r = naik ? 1.1 : 0.35
     if (x || z) langkah.current += dt * 10
     const ayun = x || z ? Math.sin(langkah.current) * 0.7 : 0
     anggota.current.forEach((a, i) => { if (a) a.rotation.x = i === 0 || i === 3 ? ayun : -ayun })
@@ -177,11 +227,25 @@ function Pemain({ input, sudut, diambil, ambil }: {
     })
     const tegak = window.innerHeight > window.innerWidth
     const zoom = input.current.zoom ?? 1
-    const jarak = (tegak ? 10 : 8) * zoom
     const d = input.current.dongak ?? 0
-    const tinggi = ((tegak ? 7 : 5) + d * 7) * zoom
-    camera.position.set(p.position.x + Math.sin(a) * jarak, p.position.y + Math.max(1.5, tinggi), p.position.z + Math.cos(a) * jarak)
-    camera.lookAt(p.position.x, p.position.y + 1 + Math.max(0, -d) * 14, p.position.z)
+    const pov = input.current.pov ?? 0
+    const sx = Math.sin(sudut.current), sz = Math.cos(sudut.current)
+    const { x: px, y: py, z: pz } = p.position
+    if (orang.current) orang.current.visible = !naik && pov !== 2
+    if (pov === 2) {
+      // orang pertama / kursi sopir
+      const mata = py + (naik ? 1.5 : 1.65)
+      camera.position.set(px - sx * 0.35, mata, pz - sz * 0.35)
+      camera.lookAt(px - sx * 8, mata - d * 8, pz - sz * 8)
+    } else if (pov === 3) {
+      camera.position.set(px + sx * 4, py + 20 * zoom, pz + sz * 4)
+      camera.lookAt(px, py, pz)
+    } else {
+      const jarak = (pov === 0 ? (tegak ? 7 : 6) : tegak ? 10 : 8) * zoom
+      const tinggi = ((pov === 0 ? 3.5 : tegak ? 7 : 5) + d * 7) * zoom
+      camera.position.set(px + sx * jarak, py + Math.max(1.5, tinggi), pz + sz * jarak)
+      camera.lookAt(px, py + 1 + Math.max(0, -d) * 14, pz)
+    }
   })
   return (
     <>
@@ -241,6 +305,7 @@ export default function Game() {
   const usapMulai = (e: PointerEvent<HTMLDivElement>) => {
     (e.target as Element).setPointerCapture(e.pointerId)
     jari.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    input.current.usap = true
   }
   const usapGerak = (e: PointerEvent<HTMLDivElement>) => {
     const lama = jari.current.get(e.pointerId)
@@ -260,12 +325,13 @@ export default function Game() {
       i.dongak = Math.max(-1, Math.min(0.8, (i.dongak ?? 0) - (baru.y - lama.y) * peka * 0.6))
     }
   }
-  const usapSelesai = (e: PointerEvent<HTMLDivElement>) => { jari.current.delete(e.pointerId) }
+  const usapSelesai = (e: PointerEvent<HTMLDivElement>) => { jari.current.delete(e.pointerId); input.current.usap = jari.current.size > 0 }
+  const [pov, setPov] = useState(0)
   const [ronde, setRonde] = useState(0)
   const [yakin, setYakin] = useState(false)
   const ulang = () => {
     if (!yakin) { setYakin(true); setTimeout(() => setYakin(false), 3000); return }
-    setYakin(false); input.current.naik = false; input.current.dongak = 0; input.current.zoom = 1; setDiambil([]); setSkor(0)
+    setYakin(false); input.current.naik = false; input.current.dongak = 0; input.current.zoom = 1; input.current.pulang = true; setDiambil([]); setSkor(0)
     sudah.current.clear(); sudut.current = 0; setRonde(n => n + 1)
   }
   const [knob, setKnob] = useState({ x: 0, y: 0 })
@@ -297,7 +363,7 @@ export default function Game() {
       >
         <Latar />
         <Ramai />
-        <Kolam />
+        <Fisika lantai={lantai} />
         <Alam />
         <ambientLight intensity={1.5} />
         <directionalLight position={[5, 10, 4]} intensity={1.5} />
@@ -330,6 +396,10 @@ export default function Game() {
       </div>
       <button onPointerDown={ulang} style={{ ...pil, position: 'fixed', right: 12, top: 'calc(64px + env(safe-area-inset-top))', border: 0, color: '#fff', fontWeight: 700 }}>
         {yakin ? 'Tap lagi untuk hapus semua' : '↺ Ulang'}
+      </button>
+      <button onPointerDown={() => { const n = (pov + 1) % 4; input.current.pov = n; input.current.dongak = 0; setPov(n) }}
+        style={{ ...pil, position: 'fixed', right: 12, top: 'calc(112px + env(safe-area-inset-top))', border: 0, color: '#fff', fontWeight: 700 }}>
+        📷 {['Ikuti', 'Bebas', 'Mata', 'Atas'][pov]}
       </button>
       <Hud key={ronde} input={input} koin={skor} />
       {tombol.map(([ikon, label, kanan, bawah, ukuran]) => (

@@ -9,7 +9,7 @@ function K({ p, s, c }: { p: [number, number, number]; s: [number, number, numbe
 
 // posisi benda bergerak, dipakai untuk tabrakan
 export const benda: { x: number; z: number; r: number }[] = []
-export const pemain = { x: 0, z: 0 }
+export const pemain = { x: 0, z: 0, y: 0, vx: 0, vz: 0, massa: 70, r: 0.35, terima: false }
 
 // arah: 'x' atau 'z'; lajur = jarak dari tengah jalan
 function Jalan({ arah, lajur, laju, awal, mobil, warna }: {
