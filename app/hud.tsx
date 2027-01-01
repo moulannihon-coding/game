@@ -55,14 +55,14 @@ export default function Hud({ input, koin }: { input: RefObject<Posisi>; koin: n
           <div style={{ width: `${d.stamina}%`, height: 8, borderRadius: 4, background: '#5fd38d' }} />
         </div>
       </div>
-      <button onClick={() => setLari(v => !v)} style={{ ...tombol, bottom: 'calc(136px + env(safe-area-inset-bottom))', background: lari ? '#f9a825' : '#0006' }}>Lari</button>
+      <button onPointerDown={() => setLari(v => !v)} style={{ ...tombol, bottom: 'calc(136px + env(safe-area-inset-bottom))', background: lari ? '#f9a825' : '#0006' }}>Lari</button>
       {(d.naik || d.dekat) && (
-        <button onClick={() => { input.current.naik = !input.current.naik }} style={{ ...tombol, bottom: 'calc(208px + env(safe-area-inset-bottom))', background: '#1565c0' }}>
+        <button onPointerDown={() => { input.current.naik = !input.current.naik }} style={{ ...tombol, bottom: 'calc(208px + env(safe-area-inset-bottom))', background: '#1565c0' }}>
           {d.naik ? 'Turun' : 'Naik'}
         </button>
       )}
       {dekat && !d.naik && (
-        <button onClick={jajan} style={{ ...tombol, bottom: 'calc(280px + env(safe-area-inset-bottom))', background: '#ef6c00' }}>Jajan<br />5rb</button>
+        <button onPointerDown={jajan} style={{ ...tombol, bottom: 'calc(280px + env(safe-area-inset-bottom))', background: '#ef6c00' }}>Jajan<br />5rb</button>
       )}
     </>
   )

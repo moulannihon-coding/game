@@ -1,11 +1,12 @@
 'use client'
+import Alam from './alam'
 import Hud from './hud'
 import Ramai from './ramai'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
 import type { Group, Mesh } from 'three'
 
-type Input = { px?: number; pz?: number; k?: number; x: number; z: number; lompat: boolean; naik?: boolean; dekatMobil?: boolean }
+type Input = { px?: number; pz?: number; k?: number; x: number; z: number; lompat: boolean; naik?: boolean; dongak?: number; dekatMobil?: boolean }
 type Gedung = [x: number, z: number, w: number, h: number, d: number, warna: string]
 
 const gedung: Gedung[] = [
@@ -46,7 +47,6 @@ function lantai(x: number, z: number) {
 }
 
 const pohon = [[-4, -5], [4, -5], [-4, -12], [-14, -4], [-15, 12], [-5, 12], [5, 13], [15, -3], [14, 15], [-16, -15], [14, -16], [-4, 5]]
-const awan = [[-14, 11, -22], [2, 13, -28], [16, 10, -18]]
 
 function Latar() {
   return (
@@ -58,12 +58,6 @@ function Latar() {
           <Blok p={[0, 0.7, 0]} s={[0.4, 1.4, 0.4]} c="#8a5a36" />
           <Blok p={[0, 1.9, 0]} s={[1.8, 1, 1.8]} c="#2f8f46" />
           <Blok p={[0, 2.7, 0]} s={[1, 0.7, 1]} c="#3aa655" />
-        </group>
-      ))}
-      {awan.map(([x, y, z]) => (
-        <group key={x} position={[x, y, z]}>
-          <Blok p={[0, 0, 0]} s={[5, 1, 2]} c="#fff" />
-          <Blok p={[0.5, 0.8, 0]} s={[2.5, 0.8, 1.6]} c="#fff" />
         </group>
       ))}
       {gedung.filter(g => g[2] > 1).map(([x, z, w, h, d]) => (
@@ -158,8 +152,10 @@ function Pemain({ input, sudut, diambil, ambil }: {
     })
     const tegak = window.innerHeight > window.innerWidth
     const jarak = tegak ? 10 : 8
-    camera.position.set(p.position.x + Math.sin(a) * jarak, p.position.y + (tegak ? 7 : 5), p.position.z + Math.cos(a) * jarak)
-    camera.lookAt(p.position.x, p.position.y + 1, p.position.z)
+    const d = input.current.dongak ?? 0
+    const tinggi = (tegak ? 7 : 5) + d * 7
+    camera.position.set(p.position.x + Math.sin(a) * jarak, p.position.y + Math.max(1.5, tinggi), p.position.z + Math.cos(a) * jarak)
+    camera.lookAt(p.position.x, p.position.y + 1 + Math.max(0, -d) * 14, p.position.z)
   })
   return (
     <>
@@ -215,12 +211,12 @@ export default function Game() {
     navigator.vibrate?.(30)
   }
   const sudut = useRef(0)
-  const usap = useRef<{ id: number; x: number } | null>(null)
+  const usap = useRef<{ id: number; x: number; y: number } | null>(null)
   const [ronde, setRonde] = useState(0)
   const [yakin, setYakin] = useState(false)
   const ulang = () => {
     if (!yakin) { setYakin(true); setTimeout(() => setYakin(false), 3000); return }
-    setYakin(false); input.current.naik = false; setDiambil([]); setSkor(0)
+    setYakin(false); input.current.naik = false; input.current.dongak = 0; setDiambil([]); setSkor(0)
     sudah.current.clear(); sudut.current = 0; setRonde(n => n + 1)
   }
   const [knob, setKnob] = useState({ x: 0, y: 0 })
@@ -244,18 +240,21 @@ export default function Game() {
     <main style={{ position: 'fixed', inset: 0, overflow: 'hidden', touchAction: 'none', userSelect: 'none' }}>
       <Canvas
         dpr={[1, 1.5]}
-        onPointerDown={e => { usap.current = { id: e.pointerId, x: e.clientX }; e.currentTarget.setPointerCapture(e.pointerId) }}
+        onPointerDown={e => { usap.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId) }}
         onPointerMove={e => {
           const u = usap.current
           if (!u || u.id !== e.pointerId) return
           sudut.current -= (e.clientX - u.x) * 0.008
+          input.current.dongak = Math.max(-1, Math.min(0.8, (input.current.dongak ?? 0) - (e.clientY - u.y) * 0.004))
           u.x = e.clientX
+          u.y = e.clientY
         }}
         onPointerUp={() => { usap.current = null }}
         onPointerCancel={() => { usap.current = null }}
       >
         <Latar />
         <Ramai />
+        <Alam />
         <ambientLight intensity={1.5} />
         <directionalLight position={[5, 10, 4]} intensity={1.5} />
         <Blok p={[0, -0.5, 0]} s={[40, 1, 40]} c="#5cb85c" />
@@ -269,7 +268,7 @@ export default function Game() {
       </Canvas>
       <div
         onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); geser(e) }}
-        onPointerMove={geser} onPointerUp={lepas} onPointerCancel={lepas}
+        onPointerMove={geser} onPointerUp={lepas} onPointerCancel={lepas} onLostPointerCapture={lepas}
         style={{ ...bulat, left: 16, width: 130, height: 130, background: '#fff6' }}
       >
         <div style={{
@@ -285,7 +284,7 @@ export default function Game() {
         <span style={pil}>Kotak Kota</span>
         <span style={pil}>🪙 {skor} · sisa {koin.length - diambil.length}</span>
       </div>
-      <button onClick={ulang} style={{ ...pil, position: 'fixed', right: 12, top: 'calc(64px + env(safe-area-inset-top))', border: 0, color: '#fff', fontWeight: 700 }}>
+      <button onPointerDown={ulang} style={{ ...pil, position: 'fixed', right: 12, top: 'calc(64px + env(safe-area-inset-top))', border: 0, color: '#fff', fontWeight: 700 }}>
         {yakin ? 'Tap lagi untuk hapus semua' : '↺ Ulang'}
       </button>
       <Hud key={ronde} input={input} koin={skor} />
