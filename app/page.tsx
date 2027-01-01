@@ -1,13 +1,14 @@
 'use client'
 import Alam from './alam'
 import Hud from './hud'
+import Kolam from './kolam'
 import { Permukaan } from './tekstur'
 import Ramai, { benda, pemain } from './ramai'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
 import type { Group, Mesh } from 'three'
 
-type Input = { px?: number; pz?: number; k?: number; x: number; z: number; lompat: boolean; naik?: boolean; dongak?: number; dekatMobil?: boolean }
+type Input = { px?: number; pz?: number; k?: number; x: number; z: number; lompat: boolean; naik?: boolean; dongak?: number; zoom?: number; dekatMobil?: boolean }
 type Gedung = [x: number, z: number, w: number, h: number, d: number, warna: string]
 
 const gedung: Gedung[] = [
@@ -175,9 +176,10 @@ function Pemain({ input, sudut, diambil, ambil }: {
       if (!diambil.includes(i) && p.position.y < 1.5 && Math.hypot(p.position.x - kx, p.position.z - kz) < 0.9) ambil(i)
     })
     const tegak = window.innerHeight > window.innerWidth
-    const jarak = tegak ? 10 : 8
+    const zoom = input.current.zoom ?? 1
+    const jarak = (tegak ? 10 : 8) * zoom
     const d = input.current.dongak ?? 0
-    const tinggi = (tegak ? 7 : 5) + d * 7
+    const tinggi = ((tegak ? 7 : 5) + d * 7) * zoom
     camera.position.set(p.position.x + Math.sin(a) * jarak, p.position.y + Math.max(1.5, tinggi), p.position.z + Math.cos(a) * jarak)
     camera.lookAt(p.position.x, p.position.y + 1 + Math.max(0, -d) * 14, p.position.z)
   })
@@ -235,12 +237,35 @@ export default function Game() {
     navigator.vibrate?.(30)
   }
   const sudut = useRef(0)
-  const usap = useRef<{ id: number; x: number; y: number } | null>(null)
+  const jari = useRef(new Map<number, { x: number; y: number }>())
+  const usapMulai = (e: PointerEvent<HTMLDivElement>) => {
+    (e.target as Element).setPointerCapture(e.pointerId)
+    jari.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  }
+  const usapGerak = (e: PointerEvent<HTMLDivElement>) => {
+    const lama = jari.current.get(e.pointerId)
+    if (!lama) return
+    const baru = { x: e.clientX, y: e.clientY }
+    const lain = [...jari.current].find(([id]) => id !== e.pointerId)?.[1]
+    jari.current.set(e.pointerId, baru)
+    const i = input.current
+    if (lain) {
+      // dua jari: cubit untuk zoom
+      const dulu = Math.hypot(lama.x - lain.x, lama.y - lain.y)
+      const kini = Math.hypot(baru.x - lain.x, baru.y - lain.y)
+      if (kini > 10) i.zoom = Math.max(0.5, Math.min(1.8, (i.zoom ?? 1) * dulu / kini))
+    } else {
+      const peka = 5 / window.innerWidth
+      sudut.current -= (baru.x - lama.x) * peka
+      i.dongak = Math.max(-1, Math.min(0.8, (i.dongak ?? 0) - (baru.y - lama.y) * peka * 0.6))
+    }
+  }
+  const usapSelesai = (e: PointerEvent<HTMLDivElement>) => { jari.current.delete(e.pointerId) }
   const [ronde, setRonde] = useState(0)
   const [yakin, setYakin] = useState(false)
   const ulang = () => {
     if (!yakin) { setYakin(true); setTimeout(() => setYakin(false), 3000); return }
-    setYakin(false); input.current.naik = false; input.current.dongak = 0; setDiambil([]); setSkor(0)
+    setYakin(false); input.current.naik = false; input.current.dongak = 0; input.current.zoom = 1; setDiambil([]); setSkor(0)
     sudah.current.clear(); sudut.current = 0; setRonde(n => n + 1)
   }
   const [knob, setKnob] = useState({ x: 0, y: 0 })
@@ -263,21 +288,16 @@ export default function Game() {
   return (
     <main style={{ position: 'fixed', inset: 0, overflow: 'hidden', touchAction: 'none', userSelect: 'none' }}>
       <Canvas
-        dpr={[1, 1.5]}
-        onPointerDown={e => { usap.current = { id: e.pointerId, x: e.clientX, y: e.clientY }; e.currentTarget.setPointerCapture(e.pointerId) }}
-        onPointerMove={e => {
-          const u = usap.current
-          if (!u || u.id !== e.pointerId) return
-          sudut.current -= (e.clientX - u.x) * 0.008
-          input.current.dongak = Math.max(-1, Math.min(0.8, (input.current.dongak ?? 0) - (e.clientY - u.y) * 0.004))
-          u.x = e.clientX
-          u.y = e.clientY
-        }}
-        onPointerUp={() => { usap.current = null }}
-        onPointerCancel={() => { usap.current = null }}
+        dpr={[1, 1.25]}
+        onPointerDown={usapMulai}
+        onPointerMove={usapGerak}
+        onPointerUp={usapSelesai}
+        onPointerCancel={usapSelesai}
+        onLostPointerCapture={usapSelesai}
       >
         <Latar />
         <Ramai />
+        <Kolam />
         <Alam />
         <ambientLight intensity={1.5} />
         <directionalLight position={[5, 10, 4]} intensity={1.5} />
