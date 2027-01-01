@@ -1,7 +1,7 @@
 'use client'
 import Alam from './alam'
 import Hud from './hud'
-import Ramai from './ramai'
+import Ramai, { benda, pemain } from './ramai'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
 import type { Group, Mesh } from 'three'
@@ -39,6 +39,7 @@ function Koin({ x, z }: { x: number; z: number }) {
 
 function lantai(x: number, z: number) {
   let t = 0
+  if (Math.abs(x - 5) < 1.3 && Math.abs(z - 8) < 0.9) t = 9
   for (const [px, pz] of [...pohon, [-3, -3]])
     if (Math.abs(x - px) < 0.6 && Math.abs(z - pz) < 0.6) t = 9
   for (const [gx, gz, w, h, d] of gedung)
@@ -103,6 +104,7 @@ function Pemain({ input, sudut, diambil, ambil }: {
   const orang = useRef<Group>(null)
   const tadi = useRef(false)
   const vy = useRef(0)
+  const v = useRef({ x: 0, z: 0 })
   const anggota = useRef<(Group | null)[]>([])
   const langkah = useRef(0)
   useFrame(({ camera }, delta) => {
@@ -129,10 +131,28 @@ function Pemain({ input, sudut, diambil, ambil }: {
     const z = (iz * Math.cos(a) - ix * Math.sin(a)) * cepat
     input.current.px = p.position.x
     input.current.pz = p.position.z
-    const nx = Math.max(-19, Math.min(19, p.position.x + x * 6 * dt))
+    // percepatan dan rem: mobil lebih licin daripada jalan kaki
+    const halus = 1 - Math.exp(-dt * (naik ? 1.8 : 12))
+    v.current.x += (x - v.current.x) * halus
+    v.current.z += (z - v.current.z) * halus
+    const nx = Math.max(-19, Math.min(19, p.position.x + v.current.x * 6 * dt))
     if (lantai(nx, p.position.z) <= p.position.y + 0.1) p.position.x = nx
-    const nz = Math.max(-19, Math.min(19, p.position.z + z * 6 * dt))
+    else v.current.x = 0
+    const nz = Math.max(-19, Math.min(19, p.position.z + v.current.z * 6 * dt))
     if (lantai(p.position.x, nz) <= p.position.y + 0.1) p.position.z = nz
+    else v.current.z = 0
+
+    const badan = naik ? 1.1 : 0.35
+    const halangan = naik ? benda : [...benda, { x: m.position.x, z: m.position.z, r: 1.1 }]
+    for (const o of halangan) {
+      const dx = p.position.x - o.x, dz = p.position.z - o.z
+      const jarakO = Math.hypot(dx, dz), min = o.r + badan
+      if (p.position.y > 1.4 || jarakO >= min || jarakO < 0.001) continue
+      const bx = o.x + dx / jarakO * min, bz = o.z + dz / jarakO * min
+      if (lantai(bx, bz) <= p.position.y + 0.1) { p.position.x = bx; p.position.z = bz }
+      v.current.x *= 0.5; v.current.z *= 0.5
+    }
+    pemain.x = p.position.x; pemain.z = p.position.z
 
     const dasar = lantai(p.position.x, p.position.z)
     if (!naik && lompat && p.position.y <= dasar + 0.01) vy.current = 8
@@ -141,7 +161,10 @@ function Pemain({ input, sudut, diambil, ambil }: {
     p.position.y += vy.current * dt
     if (p.position.y < dasar) { p.position.y = dasar; vy.current = 0 }
 
-    if (x || z) p.rotation.y = Math.atan2(x, z)
+    if (Math.hypot(v.current.x, v.current.z) > 0.1 && (x || z)) {
+      const beda = Math.atan2(x, z) - p.rotation.y
+      p.rotation.y += Math.atan2(Math.sin(beda), Math.cos(beda)) * (1 - Math.exp(-dt * (naik ? 3 : 14)))
+    }
     if (x || z) langkah.current += dt * 10
     const ayun = x || z ? Math.sin(langkah.current) * 0.7 : 0
     anggota.current.forEach((a, i) => { if (a) a.rotation.x = i === 0 || i === 3 ? ayun : -ayun })

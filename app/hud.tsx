@@ -16,6 +16,7 @@ export default function Hud({ input, koin }: { input: RefObject<Posisi>; koin: n
   const [lari, setLari] = useState(false)
   const [d, setD] = useState({ x: 0, z: 0, stamina: 100, menit: 540, naik: false, dekat: false })
   const [belanja, setBelanja] = useState(0)
+  const [menu, setMenu] = useState(false)
 
   useEffect(() => {
     let n = 0
@@ -24,7 +25,7 @@ export default function Hud({ input, koin }: { input: RefObject<Posisi>; koin: n
       const gerak = Boolean(i.x || i.z)
       n++
       setD(l => {
-        const stamina = Math.max(0, Math.min(100, l.stamina + (lari && gerak ? -3 : 2)))
+        const stamina = Math.max(0, Math.min(100, l.stamina + (lari && gerak ? -3 : 0.5)))
         i.k = lari && stamina > 0 ? 1.7 : 1
         return { naik: Boolean(i.naik), dekat: Boolean(i.dekatMobil), x: i.px ?? 0, z: i.pz ?? 0, stamina, menit: l.menit + (n % 5 ? 0 : 1) }
       })
@@ -35,10 +36,11 @@ export default function Hud({ input, koin }: { input: RefObject<Posisi>; koin: n
   const uang = 20000 + koin * 5000 - belanja
   const dekat = Math.hypot(d.x - 5, d.z - 8) < 2.8
   const jam = `${String(Math.floor(d.menit / 60) % 24).padStart(2, '0')}.${String(d.menit % 60).padStart(2, '0')}`
-  const jajan = () => {
-    if (uang < 5000 || d.stamina >= 100) return
-    setBelanja(b => b + 5000)
-    setD(l => ({ ...l, stamina: 100 }))
+  const beli = (harga: number, tambah: number) => {
+    if (uang < harga) return
+    setBelanja(b => b + harga)
+    setD(l => ({ ...l, stamina: Math.min(100, l.stamina + tambah) }))
+    setMenu(false)
   }
 
   return (
@@ -62,7 +64,18 @@ export default function Hud({ input, koin }: { input: RefObject<Posisi>; koin: n
         </button>
       )}
       {dekat && !d.naik && (
-        <button onPointerDown={jajan} style={{ ...tombol, bottom: 'calc(280px + env(safe-area-inset-bottom))', background: '#ef6c00' }}>Jajan<br />5rb</button>
+        <button onPointerDown={() => setMenu(v => !v)} style={{ ...tombol, bottom: 'calc(280px + env(safe-area-inset-bottom))', background: '#ef6c00' }}>Jajan</button>
+      )}
+      {menu && dekat && !d.naik && (
+        <div style={{ ...panel, left: '50%', top: '38%', transform: 'translateX(-50%)', width: 220, padding: 10, display: 'grid', gap: 8 }}>
+          {([['🍤 Gorengan', 3000, 20], ['🧋 Es teh', 5000, 40], ['🍜 Bakso', 12000, 100]] as const).map(([nama, harga, tambah]) => (
+            <button key={nama} disabled={uang < harga} onPointerDown={() => beli(harga, tambah)}
+              style={{ padding: 12, borderRadius: 10, border: 0, background: '#fff', color: '#222', font: 'bold 14px sans-serif', opacity: uang < harga ? 0.4 : 1 }}>
+              {nama} · Rp{harga / 1000}rb · +{tambah}
+            </button>
+          ))}
+          <button onPointerDown={() => setMenu(false)} style={{ padding: 8, border: 0, background: 'transparent', color: '#fff' }}>Tutup</button>
+        </div>
       )}
     </>
   )

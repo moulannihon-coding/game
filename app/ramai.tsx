@@ -1,21 +1,38 @@
 'use client'
 import { useFrame } from '@react-three/fiber'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Group } from 'three'
 
 function K({ p, s, c }: { p: [number, number, number]; s: [number, number, number]; c: string }) {
   return <mesh position={p}><boxGeometry args={s} /><meshLambertMaterial color={c} /></mesh>
 }
 
+// posisi benda bergerak, dipakai untuk tabrakan
+export const benda: { x: number; z: number; r: number }[] = []
+export const pemain = { x: 0, z: 0 }
+
 // arah: 'x' atau 'z'; lajur = jarak dari tengah jalan
 function Jalan({ arah, lajur, laju, awal, mobil, warna }: {
   arah: 'x' | 'z'; lajur: number; laju: number; awal: number; mobil?: boolean; warna: string
 }) {
   const ref = useRef<Group>(null)
-  useFrame(({ clock }) => {
+  const maju = useRef(awal)
+  const saya = useRef({ x: 99, z: 99, r: mobil ? 1.1 : 0.4 })
+  useEffect(() => {
+    const b = saya.current
+    benda.push(b)
+    return () => { benda.splice(benda.indexOf(b), 1) }
+  }, [])
+  useFrame((_, dt) => {
     const g = ref.current
     if (!g) return
-    const t = ((((awal + clock.elapsedTime * laju) % 40) + 40) % 40) - 20
+    // berhenti kalau pemain ada di depannya
+    const depan = ((arah === 'x' ? pemain.x - saya.current.x : pemain.z - saya.current.z)) * Math.sign(laju)
+    const samping = Math.abs(arah === 'x' ? pemain.z - lajur : pemain.x - lajur)
+    if (!(depan > 0 && depan < (mobil ? 3 : 1.2) && samping < (mobil ? 1.3 : 0.7))) maju.current += laju * Math.min(dt, 0.05)
+    const t = (((maju.current % 40) + 40) % 40) - 20
+    saya.current.x = arah === 'x' ? t : lajur
+    saya.current.z = arah === 'z' ? t : lajur
     g.position.set(arah === 'x' ? t : lajur, 0, arah === 'z' ? t : lajur)
     g.rotation.y = arah === 'z' ? (laju > 0 ? 0 : Math.PI) : (laju > 0 ? Math.PI / 2 : -Math.PI / 2)
   })
