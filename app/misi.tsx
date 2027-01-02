@@ -19,7 +19,7 @@ export default function Misi({ input, lantai }: {
   const tanda = useRef<Group>(null)
   const ambien = useRef<AmbientLight>(null)
   const matahari = useRef<DirectionalLight>(null)
-  const s = useRef({ jeda: 0, tahan: 0, lolos: 0, ke: 0 })
+  const s = useRef({ jeda: 0, tahan: 0, lolos: 0, ke: 0, pukul: pemain.pukul })
 
   useEffect(() => {
     Object.assign(dunia, { bintang: 0, uang: 0, bawa: false, tx: 0, tz: -11, waktu: 0, pesan: '' })
@@ -39,8 +39,10 @@ export default function Misi({ input, lantai }: {
     // menabrak orang atau mobil dengan kencang = dicari polisi
     c.jeda -= dt
     const laju = Math.hypot(pemain.vx, pemain.vz)
-    if (c.jeda <= 0 && pemain.massa > 500 && laju > 4 &&
-        benda.some(o => Math.hypot(o.x - pemain.x, o.z - pemain.z) < o.r + pemain.r + 0.25)) {
+    const memukul = pemain.pukul !== c.pukul && benda.some(o => o.r < 1 && Math.hypot(o.x - pemain.x - pemain.fx, o.z - pemain.z - pemain.fz) < 1.2)
+    c.pukul = pemain.pukul
+    if (c.jeda <= 0 && (memukul || (pemain.massa > 500 && laju > 4 &&
+        benda.some(o => Math.hypot(o.x - pemain.x, o.z - pemain.z) < o.r + pemain.r + 0.25)))) {
       c.jeda = 3
       if (dunia.bintang === 0) polisi.current.forEach((g, i) => {
         // muncul di jalan terdekat supaya tidak terjebak di dalam gedung

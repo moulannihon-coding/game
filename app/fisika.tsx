@@ -41,7 +41,16 @@ export default function Fisika({ lantai }: { lantai: (x: number, z: number) => n
   })), [])
   const ref = useRef<(Group | null)[]>([])
 
+  const pukulan = useRef(0)
   useFrame((_, delta) => {
+    if (pemain.pukul !== pukulan.current) {
+      pukulan.current = pemain.pukul
+      for (const b of badan)
+        if (Math.hypot(b.x - pemain.x - pemain.fx, b.z - pemain.z - pemain.fz) < 1.3) {
+          const kuat = Math.min(9, 60 / (b.massa + 5))
+          b.vx += pemain.fx * kuat; b.vz += pemain.fz * kuat; b.vy = kuat * 0.3
+        }
+    }
     const dt = Math.min(delta, 0.05) / 3
     for (let langkah = 0; langkah < 3; langkah++) {
       badan.forEach((b, i) => {

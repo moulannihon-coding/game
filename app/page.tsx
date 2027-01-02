@@ -1,6 +1,6 @@
 'use client'
 import Alam from './alam'
-import Hud from './hud'
+import Hud, { Nama } from './hud'
 import Fisika from './fisika'
 import Misi from './misi'
 import Kota, { rumah } from './kota'
@@ -10,7 +10,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
 import type { Group, Mesh } from 'three'
 
-type Input = { px?: number; pz?: number; k?: number; x: number; z: number; lompat: boolean; naik?: boolean; dongak?: number; zoom?: number; laju?: number; luka?: number; pulang?: boolean; usap?: boolean; pov?: number; dekatMobil?: boolean }
+type Input = { px?: number; pz?: number; k?: number; x: number; z: number; lompat: boolean; naik?: boolean; dongak?: number; zoom?: number; laju?: number; luka?: number; pulang?: boolean; usap?: boolean; jet?: boolean; pukul?: boolean; arah?: number; pov?: number; dekatMobil?: boolean }
 type Gedung = [x: number, z: number, w: number, h: number, d: number, warna: string]
 
 const gedung: Gedung[] = [
@@ -201,9 +201,18 @@ function Pemain({ input, sudut, diambil, ambil }: {
     vy.current -= 9.8 * dt
     p.position.y += vy.current * dt
     if (p.position.y < dasar) {
-      if (vy.current < -7) input.current.luka = (input.current.luka ?? 0) + (-vy.current - 7) * 8
+      if (vy.current < -11) input.current.luka = (input.current.luka ?? 0) + (-vy.current - 11) * 8
       p.position.y = dasar; vy.current = 0
     }
+    if (input.current.jet && !naik && p.position.y < 8) vy.current = Math.min(4, vy.current + 22 * dt)
+    if (input.current.pukul) {
+      input.current.pukul = false
+      if (!naik) {
+        pemain.pukul = Date.now()
+        pemain.fx = Math.sin(p.rotation.y); pemain.fz = Math.cos(p.rotation.y)
+      }
+    }
+    input.current.arah = sudut.current
     input.current.laju = Math.hypot(v.current.x, v.current.z) * 3.6
 
     const badan = naik ? 1.1 : 0.35
@@ -221,7 +230,7 @@ function Pemain({ input, sudut, diambil, ambil }: {
     pemain.massa = naik ? 1200 : 70; pemain.r = naik ? 1.1 : 0.35
     if (x || z) langkah.current += dt * 10
     const ayun = x || z ? Math.sin(langkah.current) * 0.7 : 0
-    anggota.current.forEach((a, i) => { if (a) a.rotation.x = i === 0 || i === 3 ? ayun : -ayun })
+    anggota.current.forEach((a, i) => { if (a) a.rotation.x = i === 3 && Date.now() - pemain.pukul < 200 ? -1.6 : i === 0 || i === 3 ? ayun : -ayun })
     if (naik) { m.position.copy(p.position); m.rotation.y = p.rotation.y }
     input.current.dekatMobil = Math.hypot(p.position.x - m.position.x, p.position.z - m.position.z) < 2.5
     koin.forEach(([kx, kz], i) => {
@@ -260,6 +269,7 @@ function Pemain({ input, sudut, diambil, ambil }: {
     </group>
     <group ref={ref}>
       <group ref={orang}>
+        <Nama />
       {[[-0.18, 0.6, '#34495e', 0.28], [0.18, 0.6, '#34495e', 0.28], [-0.46, 1.25, '#f1c27d', 0.18], [0.46, 1.25, '#f1c27d', 0.18]].map(([x, y, c, w], i) => (
         <group key={i} ref={el => { anggota.current[i] = el }} position={[Number(x), Number(y), 0]}>
           <Blok p={[0, -0.3, 0]} s={[Number(w), 0.6, Number(w)]} c={String(c)} />
@@ -284,9 +294,6 @@ const bulat: CSSProperties = {
   position: 'fixed', bottom: 32, borderRadius: '50%', border: 0,
   touchAction: 'none', userSelect: 'none',
 }
-
-const pil: CSSProperties = { background: '#0007', padding: '8px 14px', borderRadius: 20 }
-const tombol: [string, string, number, number, number][] = [['⬆️', 'Lompat', 20, 36, 86]]
 
 export default function Game() {
   const input = useRef<Input>({ x: 0, z: 0, lompat: false })
@@ -379,44 +386,16 @@ export default function Game() {
       <div
         onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); geser(e) }}
         onPointerMove={geser} onPointerUp={lepas} onPointerCancel={lepas} onLostPointerCapture={lepas}
-        style={{ ...bulat, left: 16, width: 130, height: 130, background: '#fff6' }}
+        style={{ ...bulat, left: 16, width: 130, height: 130, zIndex: 2, background: '#fff6' }}
       >
         <div style={{
           position: 'absolute', left: 40, top: 40, width: 50, height: 50, borderRadius: '50%',
           background: '#fff', pointerEvents: 'none', transform: `translate(${knob.x}px, ${knob.y}px)`,
         }} />
       </div>
-      <style>{`button:active { transform: scale(.9); filter: brightness(.85) }`}</style>
-      <div style={{
-        position: 'fixed', top: 'calc(12px + env(safe-area-inset-top))', left: 12, right: 12, display: 'flex', justifyContent: 'space-between',
-        fontFamily: 'sans-serif', fontWeight: 700, color: '#fff', pointerEvents: 'none',
-      }}>
-        <span style={pil}>Kotak Kota</span>
-        <span style={pil}>🪙 {skor} · sisa {koin.length - diambil.length}</span>
-      </div>
-      <button onPointerDown={ulang} style={{ ...pil, position: 'fixed', right: 12, top: 'calc(64px + env(safe-area-inset-top))', border: 0, color: '#fff', fontWeight: 700 }}>
-        {yakin ? 'Tap lagi untuk hapus semua' : '↺ Ulang'}
-      </button>
-      <button onPointerDown={() => { const n = (pov + 1) % 4; input.current.pov = n; input.current.dongak = 0; setPov(n) }}
-        style={{ ...pil, position: 'fixed', right: 12, top: 'calc(112px + env(safe-area-inset-top))', border: 0, color: '#fff', fontWeight: 700 }}>
-        📷 {['Ikuti', 'Bebas', 'Mata', 'Atas'][pov]}
-      </button>
-      <Hud key={ronde} input={input} koin={skor} />
-      {tombol.map(([ikon, label, kanan, bawah, ukuran]) => (
-        <button
-          key={label}
-          aria-label={label}
-          onPointerDown={() => { input.current.lompat = true }}
-          style={{
-            ...bulat, right: kanan, bottom: `calc(${bawah}px + env(safe-area-inset-bottom))`,
-            width: ukuran, height: ukuran, background: '#fffd', color: '#222', fontSize: ukuran / 3,
-            boxShadow: '0 4px 10px #0004', WebkitTapHighlightColor: 'transparent',
-          }}
-        >
-          {ikon}
-          <div style={{ fontSize: 11 }}>{label}</div>
-        </button>
-      ))}
+      <style>{`button:active { filter: brightness(1.3) }`}</style>
+      <Hud key={ronde} input={input} koin={skor} pov={pov} ulang={ulang} yakin={yakin}
+        gantiPov={() => { const n = (pov + 1) % 4; input.current.pov = n; input.current.dongak = 0; setPov(n) }} />
     </main>
   )
 }
