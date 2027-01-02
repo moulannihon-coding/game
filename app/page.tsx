@@ -2,6 +2,8 @@
 import Alam from './alam'
 import Hud from './hud'
 import Fisika from './fisika'
+import Misi from './misi'
+import Kota, { rumah } from './kota'
 import { Permukaan } from './tekstur'
 import Ramai, { benda, pemain } from './ramai'
 import { Canvas, useFrame } from '@react-three/fiber'
@@ -44,7 +46,7 @@ function lantai(x: number, z: number) {
   if (Math.abs(x - 5) < 1.3 && Math.abs(z - 8) < 0.9) t = 9
   for (const [px, pz] of [...pohon, [-3, -3]])
     if (Math.abs(x - px) < 0.6 && Math.abs(z - pz) < 0.6) t = 9
-  for (const [gx, gz, w, h, d] of gedung)
+  for (const [gx, gz, w, h, d] of [...gedung, ...rumah])
     if (Math.abs(x - gx) < w / 2 + 0.3 && Math.abs(z - gz) < d / 2 + 0.3) t = Math.max(t, h)
   return t
 }
@@ -55,7 +57,7 @@ function Latar() {
   return (
     <>
       <color attach="background" args={['#8fd3ff']} />
-      <fog attach="fog" args={['#8fd3ff', 25, 55]} />
+      <fog attach="fog" args={['#8fd3ff', 35, 95]} />
       {pohon.map(([x, z]) => (
         <group key={`${x},${z}`} position={[x, 0, z]}>
           <Blok p={[0, 0.7, 0]} s={[0.4, 1.4, 0.4]} c="#8a5a36" />
@@ -186,10 +188,10 @@ function Pemain({ input, sudut, diambil, ambil }: {
       }
       gigi.current *= 0.3
     }
-    const nx = Math.max(-19, Math.min(19, p.position.x + v.current.x * dt))
+    const nx = Math.max(-58, Math.min(58, p.position.x + v.current.x * dt))
     if (lantai(nx, p.position.z) <= p.position.y + 0.1) p.position.x = nx
     else { benturan(v.current.x); v.current.x *= -0.25 }
-    const nz = Math.max(-19, Math.min(19, p.position.z + v.current.z * dt))
+    const nz = Math.max(-58, Math.min(58, p.position.z + v.current.z * dt))
     if (lantai(p.position.x, nz) <= p.position.y + 0.1) p.position.z = nz
     else { benturan(v.current.z); v.current.z *= -0.25 }
 
@@ -364,12 +366,10 @@ export default function Game() {
         <Latar />
         <Ramai />
         <Fisika lantai={lantai} />
+        <Misi key={ronde} input={input} lantai={lantai} />
         <Alam />
-        <ambientLight intensity={1.5} />
-        <directionalLight position={[5, 10, 4]} intensity={1.5} />
-        <Permukaan jenis="rumput" p={[0, -0.5, 0]} s={[40, 1, 40]} c="#7ad66f" />
-        <Permukaan jenis="aspal" p={[0, 0.01, 0]} s={[4, 0.02, 40]} c="#666" />
-        <Permukaan jenis="aspal" p={[0, 0.02, 0]} s={[40, 0.02, 4]} c="#666" />
+        <Permukaan jenis="rumput" p={[0, -0.5, 0]} s={[120, 1, 120]} c="#7ad66f" />
+        <Kota />
         {gedung.map(([x, z, w, h, d, c]) => (
           <Permukaan jenis="bata" key={`${x},${z}`} p={[x, h / 2, z]} s={[w, h, d]} c={c} />
         ))}

@@ -30,7 +30,7 @@ function Jalan({ arah, lajur, laju, awal, mobil, warna }: {
     const depan = ((arah === 'x' ? pemain.x - saya.current.x : pemain.z - saya.current.z)) * Math.sign(laju)
     const samping = Math.abs(arah === 'x' ? pemain.z - lajur : pemain.x - lajur)
     if (!(depan > 0 && depan < (mobil ? 3 : 1.2) && samping < (mobil ? 1.3 : 0.7))) maju.current += laju * Math.min(dt, 0.05)
-    const t = (((maju.current % 40) + 40) % 40) - 20
+    const t = (((maju.current % 116) + 116) % 116) - 58
     saya.current.x = arah === 'x' ? t : lajur
     saya.current.z = arah === 'z' ? t : lajur
     g.position.set(arah === 'x' ? t : lajur, 0, arah === 'z' ? t : lajur)
@@ -61,6 +61,14 @@ function Jalan({ arah, lajur, laju, awal, mobil, warna }: {
 export default function Ramai() {
   return (
     <>
+      {[-30, 30].map((j, i) => (
+        <group key={j}>
+          <Jalan mobil arah="x" lajur={j + 0.9} laju={5} awal={20 + i * 40} warna="#8e24aa" />
+          <Jalan mobil arah="z" lajur={j - 0.9} laju={4} awal={70 + i * 30} warna="#00838f" />
+          <Jalan arah="x" lajur={j + 2.8} laju={1.1} awal={50 + i * 25} warna="#f4511e" />
+          <Jalan arah="z" lajur={j - 2.8} laju={-1} awal={10 + i * 55} warna="#6d4c41" />
+        </group>
+      ))}
       <Jalan mobil arah="x" lajur={0.9} laju={5} awal={0} warna="#d32f2f" />
       <Jalan mobil arah="x" lajur={-0.9} laju={-4} awal={18} warna="#1565c0" />
       <Jalan mobil arah="z" lajur={-0.9} laju={4.5} awal={30} warna="#2e7d32" />

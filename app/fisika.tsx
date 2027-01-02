@@ -55,9 +55,9 @@ export default function Fisika({ lantai }: { lantai: (x: number, z: number) => n
           b.vx *= rem; b.vz *= rem
         }
         const x = b.x + b.vx * dt, z = b.z + b.vz * dt
-        if (Math.abs(x) < 19 && lantai(x, b.z) <= b.y) b.x = x
+        if (Math.abs(x) < 58 && lantai(x, b.z) <= b.y) b.x = x
         else b.vx *= -s.pantul
-        if (Math.abs(z) < 19 && lantai(b.x, z) <= b.y) b.z = z
+        if (Math.abs(z) < 58 && lantai(b.x, z) <= b.y) b.z = z
         else b.vz *= -s.pantul
         if (pemain.y < 1 && b.y < 1.5 && Math.hypot(b.x - pemain.x, b.z - pemain.z) < b.r + pemain.r) {
           tumbuk(b, pemain, s.pantul)

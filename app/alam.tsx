@@ -50,7 +50,7 @@ export default function Alam() {
     }
     const hutan: Benda[] = []
     for (let i = 0; i < 180; i++) {
-      const sudut = r() * Math.PI * 2, jauh = 29 + r() * 18, t = 1 + r() * 1.8
+      const sudut = r() * Math.PI * 2, jauh = 88 + r() * 20, t = 1 + r() * 1.8
       const x = Math.cos(sudut) * jauh, z = Math.sin(sudut) * jauh
       hutan.push({ p: [x, t / 2, z], s: [0.5, t, 0.5], c: '#7a4f30' })
       hutan.push({ p: [x, t + 0.8, z], s: [2.2, 1.8, 2.2], c: r() < 0.5 ? '#2e7d32' : '#43a047' })
@@ -71,7 +71,7 @@ export default function Alam() {
   return (
     <>
       <mesh position={[0, -0.6, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[70, 32]} />
+        <circleGeometry args={[125, 40]} />
         <meshLambertMaterial color="#4e9f50" />
       </mesh>
       <Banyak data={rumput} />
