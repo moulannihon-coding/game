@@ -120,14 +120,14 @@ function Pemain({ input, sudut, diambil, ambil }: {
     const { x: ix, z: iz, lompat } = input.current
     const a = sudut.current
     const m = mobil.current
+    if (!m) return
+    const naik = Boolean(input.current.naik)
     if (pemain.terima) {
       pemain.terima = false
       v.current.x = pemain.vx; v.current.z = pemain.vz
       if (naik) gigi.current = v.current.x * Math.sin(p.rotation.y) + v.current.z * Math.cos(p.rotation.y)
       if (lantai(pemain.x, pemain.z) <= p.position.y + 0.1) { p.position.x = pemain.x; p.position.z = pemain.z }
     }
-    if (!m) return
-    const naik = Boolean(input.current.naik)
     if (naik !== tadi.current) {
       tadi.current = naik
       if (naik) { p.position.copy(m.position); p.rotation.y = m.rotation.y }
